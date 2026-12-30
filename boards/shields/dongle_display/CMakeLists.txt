@@ -4,6 +4,10 @@ if(CONFIG_ZMK_DISPLAY AND CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM AND ((NOT CONF
     zephyr_library_include_directories(${ZEPHYR_LVGL_MODULE_DIR})
     zephyr_library_include_directories(${ZEPHYR_BASE}/lib/gui/lvgl/)
     zephyr_library_include_directories(${ZEPHYR_BASE}/drivers)
+    # The widgets include <zmk/display.h> etc. from ZMK's app include dir;
+    # shields are built as separate Zephyr libraries, so it must be added
+    # explicitly (same as upstream zmk-dongle-display).
+    zephyr_library_include_directories(${CMAKE_SOURCE_DIR}/include)
     zephyr_library_sources(custom_status_screen.c)
     if (CONFIG_ZMK_DONGLE_DISPLAY_BONGO_CAT)
         zephyr_library_sources(widgets/bongo_cat.c)

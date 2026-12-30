@@ -87,27 +87,67 @@ jobs:
 
       - name: Check ESB configuration of the built images
         run: |
-          set -eu
+          set -u
+          # Collect every mismatch first, then report one annotation per
+          # failure so a broken assertion never hides the next one.
+          fail=0
+          problem() {
+            echo "::error title=$1::$2"
+            echo "CHECK FAILED: $1: $2"
+            fail=1
+          }
+          # need_cfg <target> <exact .config line>
+          need_cfg() {
+            cfg="build/$1/zephyr/.config"
+            if [ ! -f "$cfg" ]; then
+              problem "$1" "missing $cfg"
+            elif ! grep -qxF "$2" "$cfg"; then
+              problem "$1" "expected line not in .config: $2"
+            fi
+          }
+          # need_dts <target> <fixed string that must be in zephyr.dts>
+          need_dts() {
+            dts="build/$1/zephyr/zephyr.dts"
+            if [ ! -f "$dts" ]; then
+              problem "$1" "missing $dts"
+            elif ! grep -qF -- "$2" "$dts"; then
+              problem "$1" "expected string not in zephyr.dts: $2"
+            fi
+          }
+          forbid_dts() {
+            dts="build/$1/zephyr/zephyr.dts"
+            if [ -f "$dts" ] && grep -qF -- "$2" "$dts"; then
+              problem "$1" "forbidden string in zephyr.dts: $2"
+            fi
+          }
+
           for d in eyelash60_dongle eyelash60_peripheral eyelash60_peripheral_nosd; do
-            cfg="build/$d/zephyr/.config"
-            test -f "$cfg"
-            grep -qx 'CONFIG_ZMK_SPLIT_ESB=y' "$cfg"
-            grep -qx 'CONFIG_ZMK_SPLIT_ESB_MAX_PAYLOAD=48' "$cfg"
-            grep -qx 'CONFIG_ESB_MAX_PAYLOAD_LENGTH=48' "$cfg"
-            grep -qx '# CONFIG_ZMK_BLE is not set' "$cfg"
-            grep -q 'zmk,split-esb' "build/$d/zephyr/zephyr.dts"
+            need_cfg "$d" 'CONFIG_ZMK_SPLIT_ESB=y'
+            need_cfg "$d" 'CONFIG_ZMK_SPLIT_ESB_MAX_PAYLOAD=48'
+            need_cfg "$d" 'CONFIG_ESB_MAX_PAYLOAD_LENGTH=48'
+            need_cfg "$d" '# CONFIG_ZMK_BLE is not set'
+            need_dts "$d" 'zmk,split-esb'
           done
-          grep -qx 'CONFIG_ZMK_SPLIT_ROLE_CENTRAL=y' build/eyelash60_dongle/zephyr/.config
-          grep -qx 'CONFIG_ZMK_DONGLE_DISPLAY_ESB_PERIPHERALS=1' build/eyelash60_dongle/zephyr/.config
-          grep -q 'sinowealth,sh1106' build/eyelash60_dongle/zephyr/zephyr.dts
-          if grep -q 'zmk,esb-self' build/eyelash60_dongle/zephyr/zephyr.dts; then
-            echo '::error title=eyelash60 dongle::central must not declare zmk,esb-self'
+
+          # Dongle: ESB central, USB HID, OLED status screen.
+          need_cfg eyelash60_dongle 'CONFIG_ZMK_SPLIT_ROLE_CENTRAL=y'
+          need_cfg eyelash60_dongle '# CONFIG_ZMK_SPLIT_BLE is not set'
+          need_cfg eyelash60_dongle 'CONFIG_ZMK_DONGLE_DISPLAY_ESB_PERIPHERALS=1'
+          need_cfg eyelash60_dongle 'CONFIG_ZMK_DISPLAY=y'
+          need_cfg eyelash60_dongle 'CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y'
+          need_dts eyelash60_dongle 'sinowealth,sh1106'
+          forbid_dts eyelash60_dongle 'zmk,esb-self'
+
+          # Keyboard: single ESB peripheral.
+          for d in eyelash60_peripheral eyelash60_peripheral_nosd; do
+            need_cfg "$d" '# CONFIG_ZMK_SPLIT_ROLE_CENTRAL is not set'
+            need_cfg "$d" 'CONFIG_ZMK_SLEEP=y'
+            need_dts "$d" 'zmk,esb-self'
+          done
+
+          if [ "$fail" -ne 0 ]; then
             exit 1
           fi
-          for d in eyelash60_peripheral eyelash60_peripheral_nosd; do
-            grep -qx '# CONFIG_ZMK_SPLIT_ROLE_CENTRAL is not set' "build/$d/zephyr/.config"
-            grep -q 'zmk,esb-self' "build/$d/zephyr/zephyr.dts"
-          done
           echo "Eyelash60 ESB configuration verified"
 
       - name: Collect firmware
