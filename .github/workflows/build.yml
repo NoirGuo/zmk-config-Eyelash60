@@ -137,11 +137,9 @@ jobs:
           forbid_dts eyelash60_dongle 'zmk,esb-self'
 
           # Keyboard: single ESB peripheral.
-          for d in eyelash60_peripheral; do
-            need_cfg "$d" '# CONFIG_ZMK_SPLIT_ROLE_CENTRAL is not set'
-            need_cfg "$d" 'CONFIG_ZMK_SLEEP=y'
-            need_dts "$d" 'zmk,esb-self'
-          done
+          need_cfg eyelash60_peripheral '# CONFIG_ZMK_SPLIT_ROLE_CENTRAL is not set'
+          need_cfg eyelash60_peripheral 'CONFIG_ZMK_SLEEP=y'
+          need_dts eyelash60_peripheral 'zmk,esb-self'
 
           if [ "$fail" -ne 0 ]; then
             exit 1
