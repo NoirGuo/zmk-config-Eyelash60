@@ -4,7 +4,6 @@
 #   eyelash60_dongle            nice_nano v2 + SH1106 OLED dongle_display shield
 #                               ESB central, USB HID, DYA Studio, no BLE radio
 #   eyelash60_peripheral        Eyelash60 keyboard MCU as ESB peripheral (pipe 0)
-#   eyelash60_peripheral_nosd   same keyboard firmware built with the nrf52840-nosd snippet
 #   eyelash60_settings_reset    clears stored settings / keymap
 ---
 include:
@@ -19,7 +18,3 @@ include:
   - board: nice_nano//zmk
     shield: settings_reset
     artifact-name: eyelash60_settings_reset
-  - board: nice_nano//zmk
-    shield: eyelash60_peripheral
-    snippet: nrf52840-nosd
-    artifact-name: eyelash60_peripheral_nosd

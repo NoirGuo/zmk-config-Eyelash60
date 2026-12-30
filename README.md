@@ -12,7 +12,6 @@
 | --- | --- | --- |
 | `eyelash60_dongle.uf2` | dongle（nice_nano v2 + OLED） | ESB central，USB HID，DYA Studio（仅 USB） |
 | `eyelash60_peripheral.uf2` | 键盘主控（nice_nano） | ESB peripheral，含 SoftDevice |
-| `eyelash60_peripheral_nosd.uf2` | 键盘主控（nice_nano） | 同上，`nrf52840-nosd` 版本 |
 | `eyelash60_settings_reset.uf2` | 对应主控 | 清空设置时使用 |
 
 三端固件必须同时更换，不能与旧 BLE 固件混用。

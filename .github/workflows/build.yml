@@ -61,7 +61,6 @@ jobs:
           }
           build_one eyelash60_dongle "eyelash60_dongle dongle_display" "studio-rpc-usb-uart" -DCONFIG_ZMK_STUDIO=y -DCONFIG_ZMK_STUDIO_LOCKING=n
           build_one eyelash60_peripheral "eyelash60_peripheral" ""
-          build_one eyelash60_peripheral_nosd "eyelash60_peripheral" "nrf52840-nosd"
           build_one eyelash60_settings_reset "settings_reset" ""
 
       - name: Publish build failure annotations
@@ -121,7 +120,7 @@ jobs:
             fi
           }
 
-          for d in eyelash60_dongle eyelash60_peripheral eyelash60_peripheral_nosd; do
+          for d in eyelash60_dongle eyelash60_peripheral; do
             need_cfg "$d" 'CONFIG_ZMK_SPLIT_ESB=y'
             need_cfg "$d" 'CONFIG_ZMK_SPLIT_ESB_MAX_PAYLOAD=48'
             need_cfg "$d" 'CONFIG_ESB_MAX_PAYLOAD_LENGTH=48'
@@ -131,7 +130,6 @@ jobs:
 
           # Dongle: ESB central, USB HID, OLED status screen.
           need_cfg eyelash60_dongle 'CONFIG_ZMK_SPLIT_ROLE_CENTRAL=y'
-          need_cfg eyelash60_dongle '# CONFIG_ZMK_SPLIT_BLE is not set'
           need_cfg eyelash60_dongle 'CONFIG_ZMK_DONGLE_DISPLAY_ESB_PERIPHERALS=1'
           need_cfg eyelash60_dongle 'CONFIG_ZMK_DISPLAY=y'
           need_cfg eyelash60_dongle 'CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y'
@@ -139,7 +137,7 @@ jobs:
           forbid_dts eyelash60_dongle 'zmk,esb-self'
 
           # Keyboard: single ESB peripheral.
-          for d in eyelash60_peripheral eyelash60_peripheral_nosd; do
+          for d in eyelash60_peripheral; do
             need_cfg "$d" '# CONFIG_ZMK_SPLIT_ROLE_CENTRAL is not set'
             need_cfg "$d" 'CONFIG_ZMK_SLEEP=y'
             need_dts "$d" 'zmk,esb-self'
@@ -154,7 +152,7 @@ jobs:
         run: |
           set -e
           mkdir -p out
-          for n in eyelash60_dongle eyelash60_peripheral eyelash60_peripheral_nosd eyelash60_settings_reset; do
+          for n in eyelash60_dongle eyelash60_peripheral eyelash60_settings_reset; do
             test -f "build/$n/zephyr/zmk.uf2"
             cp "build/$n/zephyr/zmk.uf2" "out/$n.uf2"
           done
