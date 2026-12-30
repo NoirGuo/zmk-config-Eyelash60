@@ -1,10 +1,12 @@
 #include "eyelash60.dtsi"
+#include "eyelash60_esb.dtsi"
 #include <behaviors/battery_history_request.dtsi>
 
 / {
 	chosen {
 
 		zmk,kscan = &kscan0;
+		zmk,esb-self = &eyelash60_esb_kb;
 
 	};
 

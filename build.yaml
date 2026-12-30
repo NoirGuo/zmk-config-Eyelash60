@@ -1,31 +1,25 @@
-# This file generates the GitHub Actions matrix
-# For simple board + shield combinations, add them
-# to the top level board and shield arrays, for more
-# control, add individual board + shield combinations to
-# the `include` property, e.g:
+# Eyelash60 ESB build matrix (dongle mode only).
+# Board naming uses ZMK main+dya: nice_nano//zmk is the nice!nano v2 variant.
 #
-# board: [ "nice_nano//zmk" ]
-# shield: [ "corne_left", "corne_right" ]
-# include:
-#   - board: bdn9_rev2
-#   - board: nice_nano//zmk
-#     shield: reviung41
-#
+#   eyelash60_dongle            nice_nano v2 + SH1106 OLED dongle_display shield
+#                               ESB central, USB HID, DYA Studio, no BLE radio
+#   eyelash60_peripheral        Eyelash60 keyboard MCU as ESB peripheral (pipe 0)
+#   eyelash60_peripheral_nosd   same keyboard firmware built with the nrf52840-nosd snippet
+#   eyelash60_settings_reset    clears stored settings / keymap
 ---
 include:
-  # eyelash60
   - board: nice_nano//zmk
     shield: eyelash60_dongle dongle_display
     snippet: studio-rpc-usb-uart
     cmake-args: -DCONFIG_ZMK_STUDIO=y -DCONFIG_ZMK_STUDIO_LOCKING=n
-    artifact-name: micro m_dongle
+    artifact-name: eyelash60_dongle
   - board: nice_nano//zmk
     shield: eyelash60_peripheral
-    artifact-name: micro m
+    artifact-name: eyelash60_peripheral
   - board: nice_nano//zmk
     shield: settings_reset
-    artifact-name: micro m_settings_reset
+    artifact-name: eyelash60_settings_reset
   - board: nice_nano//zmk
     shield: eyelash60_peripheral
     snippet: nrf52840-nosd
-    artifact-name: micro m nosd
+    artifact-name: eyelash60_peripheral_nosd

@@ -1,6 +1,140 @@
-name: Build ZMK firmware
+name: Build Eyelash60 ESB firmware
 on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: zmkfirmware/zmk-build-arm:stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Git config
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # Abort a stalled git transfer instead of hanging the job forever.
+          git config --global http.lowSpeedLimit 1000
+          git config --global http.lowSpeedTime 30
+
+      - name: Init west workspace (cormoran/zmk main+dya + Zephyr 4.1 + ESB deps)
+        timeout-minutes: 25
+        run: |
+          west init -l config
+          ok=0
+          for i in 1 2 3; do
+            if west update --narrow; then ok=1; break; fi
+            echo "west update attempt $i failed"
+          done
+          [ "$ok" = 1 ]
+          west zephyr-export
+
+      - name: Build ESB targets (serial)
+        timeout-minutes: 30
+        run: |
+          set -e
+          mkdir -p build logs out
+          build_one() {
+            name="$1"
+            shield="$2"
+            snippet="$3"
+            shift 3
+            echo "=== building $name ==="
+            if [ -n "$snippet" ]; then
+              west build -s dependencies/zmk/app -d "build/$name" -b "nice_nano//zmk" -S "$snippet" -- \
+                -DSHIELD="$shield" \
+                -DZMK_CONFIG="$GITHUB_WORKSPACE/config" \
+                -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" \
+                "$@" > "logs/$name.log" 2>&1 || { tail -40 "logs/$name.log"; return 1; }
+            else
+              west build -s dependencies/zmk/app -d "build/$name" -b "nice_nano//zmk" -- \
+                -DSHIELD="$shield" \
+                -DZMK_CONFIG="$GITHUB_WORKSPACE/config" \
+                -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" \
+                "$@" > "logs/$name.log" 2>&1 || { tail -40 "logs/$name.log"; return 1; }
+            fi
+            echo "built $name"
+          }
+          build_one eyelash60_dongle "eyelash60_dongle dongle_display" "studio-rpc-usb-uart" -DCONFIG_ZMK_STUDIO=y -DCONFIG_ZMK_STUDIO_LOCKING=n
+          build_one eyelash60_peripheral "eyelash60_peripheral" ""
+          build_one eyelash60_peripheral_nosd "eyelash60_peripheral" "nrf52840-nosd"
+          build_one eyelash60_settings_reset "settings_reset" ""
+
+      - name: Publish build failure annotations
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import urllib.parse
+
+          def annotate(title, text):
+              print(f"::error title={title}::{urllib.parse.quote(text, safe='')}")
+
+          logs = sorted(Path("logs").glob("*.log"))
+          if not logs:
+              annotate("build", "no build logs produced")
+          for f in logs:
+              lines = [l for l in f.read_text(errors="replace").splitlines() if l.strip()]
+              short = [l for l in lines if len(l) <= 400]
+              if not short:
+                  continue
+              annotate(str(f), "\n".join(short[-30:]))
+          PY
+
+      - name: Check ESB configuration of the built images
+        run: |
+          set -eu
+          for d in eyelash60_dongle eyelash60_peripheral eyelash60_peripheral_nosd; do
+            cfg="build/$d/zephyr/.config"
+            test -f "$cfg"
+            grep -qx 'CONFIG_ZMK_SPLIT_ESB=y' "$cfg"
+            grep -qx 'CONFIG_ZMK_SPLIT_ESB_MAX_PAYLOAD=48' "$cfg"
+            grep -qx 'CONFIG_ESB_MAX_PAYLOAD_LENGTH=48' "$cfg"
+            grep -qx '# CONFIG_ZMK_BLE is not set' "$cfg"
+            grep -q 'zmk,split-esb' "build/$d/zephyr/zephyr.dts"
+          done
+          grep -qx 'CONFIG_ZMK_SPLIT_ROLE_CENTRAL=y' build/eyelash60_dongle/zephyr/.config
+          grep -qx 'CONFIG_ZMK_DONGLE_DISPLAY_ESB_PERIPHERALS=1' build/eyelash60_dongle/zephyr/.config
+          grep -q 'sinowealth,sh1106' build/eyelash60_dongle/zephyr/zephyr.dts
+          if grep -q 'zmk,esb-self' build/eyelash60_dongle/zephyr/zephyr.dts; then
+            echo '::error title=eyelash60 dongle::central must not declare zmk,esb-self'
+            exit 1
+          fi
+          for d in eyelash60_peripheral eyelash60_peripheral_nosd; do
+            grep -qx '# CONFIG_ZMK_SPLIT_ROLE_CENTRAL is not set' "build/$d/zephyr/.config"
+            grep -q 'zmk,esb-self' "build/$d/zephyr/zephyr.dts"
+          done
+          echo "Eyelash60 ESB configuration verified"
+
+      - name: Collect firmware
+        run: |
+          set -e
+          mkdir -p out
+          for n in eyelash60_dongle eyelash60_peripheral eyelash60_peripheral_nosd eyelash60_settings_reset; do
+            test -f "build/$n/zephyr/zmk.uf2"
+            cp "build/$n/zephyr/zmk.uf2" "out/$n.uf2"
+          done
+          ls -l out
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: eyelash60-esb-firmware
+          path: out/
+          if-no-files-found: error
+
+      - name: Collect failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eyelash60-esb-build-debug
+          path: |
+            logs/*.log
+            build/*/zephyr/.config
+            build/*/zephyr/zephyr.dts
+            build/*/zephyr/*.map
+          if-no-files-found: ignore

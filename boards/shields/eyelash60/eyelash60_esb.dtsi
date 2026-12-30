@@ -1,0 +1,28 @@
+/*
+ * Eyelash60 ESB link. Shared by the dongle (central) and the keyboard
+ * (single ESB peripheral, pipe 0). Both devices must compile this exact node
+ * or the packets are rejected (config mismatch).
+ *
+ * Base address / channel pool / prefix are Eyelash60's own so the keyboard
+ * can run alongside a Noirix44 ESB dongle without interfering.
+ */
+/ {
+    eyelash60_esb_link: esb_link {
+        compatible = "zmk,split-esb";
+        base-address = [E1 4B 7A 55];
+        hop-channels = [58 59 5A 5B 5C 5D 5E 5F 60 61];
+        hop-anchors = [59 5D 61];
+        hop-min-active = <6>;
+        hop-window-ms = <32>;
+        idle-keepalive-ms = <128>;
+        peripheral-timeout-ms = <700>;
+        tx-power-dbm = <4>;
+        peripherals {
+            eyelash60_esb_kb: peripheral_keyboard {
+                pipe = <0>;
+                prefix = <0xE6>;
+                reply-queue-depth = <4>;
+            };
+        };
+    };
+};

@@ -1,4 +1,5 @@
 #include "eyelash60.dtsi"
+#include "eyelash60_esb.dtsi"
 #include <input/processors.dtsi>
 #include <input/processors/runtime-input-processor.dtsi>
 #include <behaviors/battery_history_request.dtsi>
@@ -43,7 +44,7 @@
 	oled: sh1106@3c {
         compatible = "sinowealth,sh1106";
         reg = <0x3c>;
-        width = <129>;
+        width = <128>;
         height = <64>;
         segment-offset = <1>;
         page-offset = <0>;

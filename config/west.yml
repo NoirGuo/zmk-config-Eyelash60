@@ -1,30 +1,6 @@
 manifest:
-  defaults:
-    revision: main
-  remotes:
-    - name: cormoran
-      url-base: https://github.com/cormoran
-    - name: englmaxi
-      url-base: https://github.com/englmaxi
-  projects:
-    - name: zmk
-      remote: cormoran
-      revision: main+dya
-      import: app/west.yml
-    - name: zmk-module-ble-management
-      remote: cormoran
-      revision: main
-    - name: zmk-module-battery-history
-      remote: cormoran
-      revision: main
-    - name: zmk-module-settings-rpc
-      remote: cormoran
-      revision: main
-    - name: zmk-module-runtime-input-processor
-      remote: cormoran
-      revision: main
-    - name: zmk-dongle-display
-      remote: englmaxi
-      revision: main
   self:
     path: config
+    import:
+      file: west-dependency.yml
+      path-prefix: dependencies
